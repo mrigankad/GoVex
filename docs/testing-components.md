@@ -96,3 +96,30 @@ rules, not app-level static styles.
 
 The bridge stub returns a value to Go; it does not execute JavaScript. Use a
 browser test for DOM updates, focus, WebSocket transport, or actual JS behavior.
+
+## Testing routes
+
+`router.MountTestRouter` mounts a route tree the same way. It keeps one root
+component across navigations, so layouts stay mounted and keep their state, as
+they do in a live session.
+
+```go
+h, err := router.MountTestRouter(tree, "/admin", nil)
+if err != nil { t.Fatal(err) }
+if h.Path() != "/login" { // a guard redirected the request
+    t.Fatalf("path = %q", h.Path())
+}
+
+h.Context().ReqCtx = context.WithValue(context.Background(), authKey{}, true)
+if err := h.Navigate("/admin"); err != nil { t.Fatal(err) }
+if h.Status() != 200 || h.Title() != "Admin" {
+    t.Fatalf("status %d, title %q", h.Status(), h.Title())
+}
+```
+
+`Navigate` and `Replace` change the location and render. `Path` reports the
+location after guards and redirects ran, `Status` is 404 when no route matched,
+and `Title` is the title set during the last render. The embedded component
+harness still provides `RenderedHTML`, `CollectedCSS`, `SetBind` and
+`Dispatch`, and a handler that calls `nav.Go` or `nav.Replace` renders the new
+route when it is dispatched.
