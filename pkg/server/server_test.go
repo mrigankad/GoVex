@@ -65,7 +65,7 @@ func TestSSRAndClientJS(t *testing.T) {
 	app.DevMode = true
 	recDev := httptest.NewRecorder()
 	app.ServeHTTP(recDev, req)
-	if !strings.Contains(recDev.Body.String(), `<div id="gox-root" data-gox-dev="1">`) {
+	if !strings.Contains(recDev.Body.String(), `<div id="gox-root" data-gox-dev="1" data-gox-state="connecting">`) {
 		t.Fatalf("expected data-gox-dev=\"1\" when DevMode is true, got: %s", recDev.Body.String())
 	}
 
@@ -74,6 +74,38 @@ func TestSSRAndClientJS(t *testing.T) {
 	app.ServeHTTP(recJS, reqJS)
 	if recJS.Code != http.StatusOK || !strings.Contains(recJS.Body.String(), "morphRoot") {
 		t.Fatalf("unexpected /_gox/client.js response: status=%d", recJS.Code)
+	}
+}
+
+// TestConnectionStateAndReconnectJitter checks the SSR root starts in the
+// "connecting" state and that client.js tracks the WebSocket lifecycle on
+// data-gox-state, announces it with gox:connection, and jitters its backoff.
+func TestConnectionStateAndReconnectJitter(t *testing.T) {
+	app := New("Test", func(ctx *goxrt.Context) goxrt.Component {
+		return &counterTestComp{ctx: ctx, count: 1, label: "GoX"}
+	})
+
+	rec := httptest.NewRecorder()
+	app.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))
+	if !strings.Contains(rec.Body.String(), `<div id="gox-root" data-gox-state="connecting">`) {
+		t.Fatalf("expected SSR root with data-gox-state=\"connecting\", got: %s", rec.Body.String())
+	}
+
+	recJS := httptest.NewRecorder()
+	app.ServeHTTP(recJS, httptest.NewRequest(http.MethodGet, "/_gox/client.js", nil))
+	js := recJS.Body.String()
+	for _, marker := range []string{
+		"root.dataset.goxState = state",
+		`new CustomEvent("gox:connection", { detail: { state } })`,
+		`setState(isReconnect ? "reconnecting" : "connecting")`,
+		`setState("connected")`,
+		`if (hasConnectedOnce) setState("reconnecting")`,
+		"setTimeout(connect, retryDelay / 2 + Math.random() * (retryDelay / 2))",
+		"retryDelay = Math.min(retryDelay * 1.5, 4000)",
+	} {
+		if !strings.Contains(js, marker) {
+			t.Fatalf("expected %q in /_gox/client.js", marker)
+		}
 	}
 }
 

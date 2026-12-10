@@ -106,6 +106,29 @@ var AnimatedCard = styles.Style{
 
 ---
 
+## Connection State Banners (`data-gox-state`)
+
+`#gox-root` carries the live WebSocket state in `data-gox-state`:
+
+| Value | When |
+|---|---|
+| `connecting` | Server-rendered default, and the first connection attempt |
+| `connected` | The socket is open |
+| `reconnecting` | The socket closed after it had connected; `client.js` is retrying with jittered backoff |
+
+An offline banner needs no JavaScript:
+
+```css
+.offline-banner { display: none; }
+#gox-root[data-gox-state="reconnecting"] .offline-banner { display: block; }
+```
+
+Each change is also announced on `window`, for code that needs to react:
+
+```js
+window.addEventListener("gox:connection", (ev) => console.log(ev.detail.state));
+```
+
 ## Sharing Styles Across `.gox` Components via a Go Package
 
 You can centralize reusable `styles.Style` values, `Keyframes`, and helper functions in a plain Go package and import them from multiple `.gox` components.

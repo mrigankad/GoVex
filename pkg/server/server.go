@@ -347,6 +347,9 @@ func (a *App) handleIndex(w http.ResponseWriter, r *http.Request) {
 	if a.Router != nil && (transitionMode == "fade" || transitionMode == "slide") {
 		rootAttr += fmt.Sprintf(` data-gox-transitions=%q`, transitionMode)
 	}
+	// client.js keeps this current (connecting, connected, reconnecting); starting it in the
+	// SSR markup lets CSS such as an offline banner key off it before any JS runs.
+	rootAttr += ` data-gox-state="connecting"`
 
 	extraHead := ""
 	if strings.TrimSpace(a.HeadHTML) != "" {

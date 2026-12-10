@@ -12,8 +12,17 @@
   let hasConnectedOnce = false;
   let activeTransition = null;
 
+  // Mirrors the WebSocket lifecycle on #gox-root as data-gox-state, so apps can show an
+  // offline or reconnecting banner in pure CSS, and announces each change on window.
+  function setState(state) {
+    if (root.dataset.goxState === state) return;
+    root.dataset.goxState = state;
+    window.dispatchEvent(new CustomEvent("gox:connection", { detail: { state } }));
+  }
+
   function connect() {
     const isReconnect = hasConnectedOnce;
+    setState(isReconnect ? "reconnecting" : "connecting");
     const loc = encodeURIComponent(location.pathname + location.search);
     const wsPath = isReconnect && !isDev ? `/_gox/ws?path=${loc}&recover=1` : `/_gox/ws?path=${loc}`;
     ws = new WebSocket(`${proto}//${location.host}${wsPath}`);
@@ -30,6 +39,7 @@
         send({ type: "recover", binds: collectBinds(root) });
       }
       hasConnectedOnce = true;
+      setState("connected");
     };
 
     ws.onmessage = async (ev) => {
@@ -135,7 +145,10 @@
           }
         } catch {}
       }
-      setTimeout(connect, retryDelay);
+      if (hasConnectedOnce) setState("reconnecting");
+      // Equal jitter: wait between half and all of the backoff, so clients dropped by one
+      // server restart do not all reconnect in the same instant. The 4000 ms cap still holds.
+      setTimeout(connect, retryDelay / 2 + Math.random() * (retryDelay / 2));
       retryDelay = Math.min(retryDelay * 1.5, 4000);
     };
   }
