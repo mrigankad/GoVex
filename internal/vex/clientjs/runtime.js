@@ -73,15 +73,31 @@ const $rt = (() => {
 
   // Go changes case one character at a time and never turns one character into two.
   const ascii = /^[\x00-\x7f]*$/;
-  // Unicode 16 gave these a second case. New browsers know it, Go up to 1.26 does not.
-  const recent = /[\u019b\u0264\u1c89\u1c8a\ua7cb-\ua7cd\ua7da-\ua7dc\u{10d50}-\u{10d8f}]/u;
+  // Letters that have a second case in Unicode 15, which Go 1.21 to 1.26 uses. Browsers
+  // learn new letters sooner, so changing the case of any other letter is refused.
+  const cased = new RegExp(
+    "^[" +
+      "\\u00b5-\\u0377\\u037b-\\u037f\\u0386-\\u038a\\u038c\\u038e-\\u03a1\\u03a3-\\u052f\\u0531-\\u0556\\u0561-\\u0586\\u10a0-\\u10c5\\u10c7" +
+      "\\u10cd\\u10d0-\\u10ff\\u13a0-\\u13f5\\u13f8-\\u13fd\\u1c80-\\u1c88\\u1c90-\\u1cba\\u1cbd-\\u1cbf\\u1d79-\\u1f15\\u1f18-\\u1f1d" +
+      "\\u1f20-\\u1f45\\u1f48-\\u1f4d\\u1f51-\\u1f57\\u1f59\\u1f5b\\u1f5d\\u1f5f-\\u1f7d\\u1f80-\\u1fb3\\u1fb8-\\u1fc3\\u1fc8-\\u1fd1" +
+      "\\u1fd8-\\u1fdb\\u1fe0-\\u1fec\\u1ff3\\u1ff8-\\u1ffc\\u2126-\\u2184\\u24b6-\\u24e9\\u2c00-\\u2cf3\\u2d00-\\u2d25\\u2d27\\u2d2d" +
+      "\\ua640-\\ua69b\\ua722-\\ua7ca\\ua7d0-\\ua7d1\\ua7d6-\\ua7d9\\ua7f5-\\ua7f6\\uab53\\uab70-\\uabbf\\uff21-\\uff5a\\u{10400}-\\u{1044f}" +
+      "\\u{104b0}-\\u{104d3}\\u{104d8}-\\u{104fb}\\u{10570}-\\u{1057a}\\u{1057c}-\\u{1058a}\\u{1058c}-\\u{10592}\\u{10594}-\\u{10595}" +
+      "\\u{10597}-\\u{105a1}\\u{105a3}-\\u{105b1}\\u{105b3}-\\u{105b9}\\u{105bb}-\\u{105bc}\\u{10c80}-\\u{10cb2}\\u{10cc0}-\\u{10cf2}" +
+      "\\u{118a0}-\\u{118df}\\u{16e40}-\\u{16e7f}\\u{1e900}-\\u{1e943}" +
+      "]$",
+    "u"
+  );
   const mapCase = (s, change, exceptions) => {
     if (ascii.test(s)) return change(s);
-    if (recent.test(s)) refuse("letter too new for Go");
     let out = "";
     for (const c of s) {
       const m = change(c);
-      out += exceptions[c] ?? ([...m].length === 1 ? m : c);
+      if (m === c || ascii.test(c)) out += m;
+      else if (c in exceptions) out += exceptions[c];
+      else if ([...m].length !== 1) out += c;
+      else if (cased.test(c) && (cased.test(m) || ascii.test(m))) out += m;
+      else refuse("letter too new for Go");
     }
     return out;
   };
