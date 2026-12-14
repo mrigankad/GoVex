@@ -1,0 +1,90 @@
+mod ui
+
+import (
+    "strconv"
+    "strings"
+    "sample/theme"
+)
+
+export component LivePlayground() {
+    state count = 3
+    state step = 1
+    state note = ""
+    state tags = []string{"Zero Node.js", "Pure Go stdlib", "Single binary"}
+    derived doubled = count * 2
+
+    removeTag := func(idx int) {
+        if idx >= 0 && idx < len(tags) {
+            tags = append(tags[:idx], tags[idx+1:]...)
+        }
+    }
+
+    addNote := func() {
+        trimmed := strings.TrimSpace(note)
+        if trimmed == "" {
+            return
+        }
+        tags = append(tags, trimmed)
+        note = ""
+    }
+
+    return (
+        <section style={theme.Card}>
+            <div style={theme.DemoHeader}>
+                <h3 style={theme.DemoTitle}>Live WebSocket Playground</h3>
+                <span style={theme.LiveDotPill}>WS Live Morphing</span>
+            </div>
+            <div style={theme.DemoStatRow}>
+                <div style={theme.DemoStatBox}>
+                    <span style={theme.DemoStatLabel}>state count</span>
+                    <span style={theme.DemoStatVal}>{strconv.Itoa(count)}</span>
+                </div>
+                <div style={theme.DemoStatBox}>
+                    <span style={theme.DemoStatLabel}>derived doubled</span>
+                    <span style={theme.DemoStatVal}>{strconv.Itoa(doubled)}</span>
+                </div>
+                <div style={theme.DemoStatBox}>
+                    <span style={theme.DemoStatLabel}>tags count</span>
+                    <span style={theme.DemoStatVal}>{strconv.Itoa(len(tags))}</span>
+                </div>
+            </div>
+            <div style={theme.DemoRow}>
+                <button type="button" style={theme.SmallBtn} onClick={() => count -= step}>- Step</button>
+                <button type="button" style={theme.SmallPrimaryBtn} onClick={() => count += step}>+ Step</button>
+                <button type="button" style={theme.SmallBtn} onClick={() => { count = 3; step = 1 }}>Reset</button>
+                <label style={theme.DemoLabel}>
+                    Step
+                    <input id="playground-step" name="step" type="number" min="1" max="20" style={theme.DemoNumInput} bind:live={step} />
+                </label>
+            </div>
+            <div style={theme.DemoRow}>
+                <input
+                    id="playground-note"
+                    name="note"
+                    type="text"
+                    aria-label="Add a live tag"
+                    placeholder="Type a tag and press Enter (Esc clears)..."
+                    style={theme.DemoInput}
+                    bind={note}
+                    onKeyDown={(key string) => {
+                        if key == "Enter" {
+                            addNote()
+                        } else if key == "Escape" {
+                            note = ""
+                        }
+                    }}
+                />
+                <button type="button" style={theme.SmallPrimaryBtn} onClick={addNote}>Add</button>
+            </div>
+            <div style={theme.ChipList}>
+                @go(for i, tag := range tags {
+                    idx := i
+                    <span style={theme.Chip}>
+                        <span>{tag}</span>
+                        <button type="button" style={theme.ChipRemoveBtn} aria-label="Remove tag" onClick={() => removeTag(idx)}>x</button>
+                    </span>
+                })
+            </div>
+        </section>
+    )
+}

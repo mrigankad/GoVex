@@ -1,0 +1,57 @@
+mod ui
+
+import (
+    "fmt"
+    "math"
+    "slices"
+    "strconv"
+    "strings"
+)
+
+// Everything runtime.js has to match, driven by typed input.
+export component Text() {
+    state s = "Grüße <b>"
+    state t = "a"
+    state on = true
+
+    return (
+        <main title={s} href={s} class={on ? s : ""}>
+            <input bind={s} /><input bind={t} /><input type="checkbox" bind={on} />
+            <a href={s} title={t}>{s}{t}{on}</a>
+            <img src={s} srcset={s} alt={t} /><video poster={s} />
+            <i>{len(s)}</i>
+            <i>{strings.TrimSpace(s)}</i>
+            <i>{strings.ToLower(s)}{strings.ToUpper(s)}</i>
+            <i>{strings.Contains(s, t)}{strings.HasPrefix(s, t)}{strings.HasSuffix(s, t)}</i>
+            <i>{strings.Join(strings.Split(s, t), "|")}</i>
+            <i>{strings.Join(strings.Fields(s), "|")}{len(strings.Fields(s))}</i>
+            <i>{strings.ReplaceAll(s, t, "é")}{strings.Repeat(t, 3)}</i>
+            <i>{strings.TrimPrefix(s, t)}{strings.TrimSuffix(s, t)}</i>
+            <i>{slices.Contains(strings.Split(s, ""), t)}</i>
+            <button disabled={on} aria-pressed={on}>{strconv.FormatBool(on)}</button>
+            <b>{fmt.Sprintf("%s: %v %% %d", s, on, len(t))}</b>
+        </main>
+    )
+}
+
+export component Numbers() {
+    state a = 7
+    state b = -2
+    state x = 2.5
+    state y = 0.125
+
+    return (
+        <main>
+            <input bind={a} /><input bind={b} /><input bind={x} /><input bind={y} />
+            <i>{a + b} {a - b} {a * b} {-a} {min(a, b)} {max(a, b, 3)}</i>
+            @go(if b != 0 { <i>{a / b} {a % b} {-a / b} {a / b * 0}</i> })
+            <i>{a < b} {a >= b} {a == b} {a != b}</i>
+            <i>{x + y} {x - y} {x * y} {x / y} {-x} {float64(a) / 3} {float64(a * 0)}</i>
+            <i>{math.Floor(x)} {math.Ceil(x)} {math.Round(x)} {math.Trunc(x)} {math.Abs(x)} {math.Sqrt(x)}</i>
+            <i>{math.Max(x, y)} {math.Min(x, y)} {math.IsNaN(x / y)} {math.IsInf(x / y, 0)} {math.IsInf(x / y, -1)}</i>
+            <i>{fmt.Sprintf("%.2f %.0f %.1f", x, x, y)} {fmt.Sprintf("%02d %05d %d", a, b, a)}</i>
+            <i>{fmt.Sprintf("%v", x)} {fmt.Sprint(y)} {int(x)} {int(math.Round(y))}</i>
+            <b title={x} data-n={a}>{strconv.Itoa(a)}</b>
+        </main>
+    )
+}

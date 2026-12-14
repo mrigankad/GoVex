@@ -1,0 +1,140 @@
+// Records random sessions of each component, one JSON line per session.
+package main
+
+import (
+	"bufio"
+	"encoding/json"
+	"fmt"
+	"math/rand"
+	"os"
+	"sort"
+	"strings"
+
+	goxrt "github.com/newoxanamerym/GoVex/pkg/runtime"
+/*IMPORTS*/
+)
+
+type step struct {
+	Bind  string `json:"bind,omitempty"`
+	Event string `json:"event,omitempty"`
+	Value any    `json:"value"`
+	HTML  string `json:"html"`
+	CSS   string `json:"css"`
+	Panic bool   `json:"panic,omitempty"`
+}
+
+var out *bufio.Writer
+
+var inputs = []string{"", " ", "a", "b", "A", "0", "1", "2", "-3", "7", "12", "100", "+5", "007", " 7", "7 ", "3.9", "-0", "-0.0", ".5", "5.", "1e3", "1e21", "1e-7", "123456789.5",
+	"0.1", "2.5", "3.5", "0.125", "0.375", "1.005", "-2.5", "1e400", "1_000", "0x10", "Infinity", "NaN", "9007199254740991", "9007199254740993", "99999999999999999999", "Enter", "Escape", "open", "done", "all",
+	"Grüße", "ΑΣ", "İstanbul", "ß", "ŉ", "ﬁ", "日本語", "😀", "e\u0301", "\u0085x\u0085", "\ufeffx", "\u00a0x\u2003", "a b  c\td", "<b>&\"'</b>", "javascript:alert(1)", "JaVa\tScript:x", "https://a.b/c?d=e&f", "data:image/png;base64,x", "data:text/html,x", "/a:b", "Ship <it>", "Draft",
+	"/a.png 1x, /b.png 2x", "a.png\t1x ,, javascript:x 2x,b.png  3x ", "data:image/png;base64,x 1x"}
+
+func style(v any) any {
+	s := map[string]any{"rules": [][2]string{}}
+	var rules [][2]string
+	if a, ok := v.(goxrt.AtRuleStyle); ok {
+		keys, css := a.CompileAtRules()
+		for i := range keys {
+			rules = append(rules, [2]string{keys[i], css[i]})
+		}
+	}
+	if r, ok := v.(goxrt.RuleStyle); ok && r.HasRules() {
+		if cls, css := r.CompileClass(); cls != "" {
+			s["class"] = cls
+			rules = append(rules, [2]string{cls, css})
+		}
+	} else {
+		s["css"] = fmt.Sprint(v)
+	}
+	if rules != nil {
+		s["rules"] = rules
+	}
+	return s
+}
+
+func record(name string, mount func(*goxrt.Context) goxrt.Component, styles []any) {
+	for seed := 0; seed < /*SESSIONS*/; seed++ {
+		rnd := rand.New(rand.NewSource(int64(seed)))
+		ctx := goxrt.NewContext()
+		comp := mount(ctx)
+		render := func(s *step) {
+			defer func() {
+				if recover() != nil {
+					s.Panic = true
+				}
+			}()
+			ctx.BeginRender()
+			var b strings.Builder
+			if err := comp.Render(&b); err != nil {
+				panic(err)
+			}
+			ctx.EndRender()
+			s.HTML, s.CSS = b.String(), ctx.CollectedCSS()
+		}
+		steps := []step{{}}
+		render(&steps[0])
+		for i := 0; i < 25 && !steps[len(steps)-1].Panic; i++ {
+			var s step
+			var events, binds []string
+			for id := range ctx.Handlers {
+				events = append(events, id)
+			}
+			for id := range ctx.Binders {
+				binds = append(binds, id)
+			}
+			sort.Strings(events)
+			sort.Strings(binds)
+			s.Value = inputs[rnd.Intn(len(inputs))]
+			if n := rnd.Intn(len(events) + 2*len(binds) + 1); n < len(events) {
+				s.Event = events[n]
+				if rnd.Intn(4) == 0 {
+					s.Value = nil
+				}
+			} else if len(binds) > 0 {
+				s.Bind = binds[n%len(binds)]
+			}
+			func() {
+				defer func() {
+					if recover() != nil {
+						s.Panic = true
+					}
+				}()
+				if s.Event != "" {
+					var args []any
+					if s.Value != nil {
+						args = []any{s.Value}
+					}
+					ctx.Dispatch(s.Event, args)
+				} else if s.Bind != "" {
+					ctx.SetBind(s.Bind, s.Value.(string))
+				}
+			}()
+			if !s.Panic {
+				render(&s)
+			}
+			steps = append(steps, s)
+		}
+		line, err := json.Marshal(map[string]any{"name": name, "styles": styles, "steps": steps})
+		if err != nil {
+			panic(err)
+		}
+		out.Write(line)
+		out.WriteByte('\n')
+	}
+}
+
+func main() {
+	f, err := os.Create(os.Args[1])
+	if err != nil {
+		panic(err)
+	}
+	out = bufio.NewWriter(f)
+/*RUNS*/
+	if err := out.Flush(); err != nil {
+		panic(err)
+	}
+	if err := f.Close(); err != nil {
+		panic(err)
+	}
+}

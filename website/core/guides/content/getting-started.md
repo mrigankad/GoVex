@@ -106,7 +106,7 @@ The entrypoint file must be named `App.gox` and must declare `export component A
 | `govex init [dir] [--template app\|minimal\|flow] [--force]` | Scaffolds a new GoVex starter project (`app` with `_app.gox` routing by default, `minimal` single-component layout, or `flow` multi-page app with a `pkg/flow` store) and refuses to overwrite existing files unless `--force` is passed. |
 | `govex check [dir]` | Checks the project's Vex sources, aliases and entrypoint without writing generated files or running the Go toolchain. Defaults to the current directory. Warnings are reported; errors give a non-zero exit status. |
 | `govex dev [dir] [--port \| -p 3000]` | Starts the hot-reload dev proxy and watches `.gox`, `.go`, `.css`, and `_mod.gox` files. |
-| `govex build [dir] [-o \| --out <binary>] [--port \| -p 3000]` | Compiles all `.gox` files via Vex and produces a stripped native production binary. `--port` / `-p` sets the default fallback port when `PORT` is unset at runtime. |
+| `govex build [dir] [-o \| --out <binary>] [--port \| -p 3000] [--client-js]` | Compiles all `.gox` files via Vex and produces a stripped native production binary. `--port` / `-p` sets the default fallback port when `PORT` is unset at runtime. `--client-js` also lists which components can run in the browser (see [Architecture](architecture.md#components-in-the-browser)). |
 | `govex export [dir] [--out dist] [--base /subpath] [--force]` | Builds the app, runs it on a free local port and writes its pages as a static site (see [Static Export](#static-export)). |
 | `govex lsp` | Starts the GoVex Language Server over stdio (used by editor extensions). |
 | `govex parse <file.gox> [--json]` | Parses a `.gox` file and prints its AST and resolved imports. |

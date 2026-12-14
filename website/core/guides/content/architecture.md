@@ -44,6 +44,7 @@ GoVex splits responsibilities cleanly between **compile-time code generation** (
 | `internal/modfile` | Parser and validator for `_mod.gox` / `_mods.gox` alias manifests (`E010`–`E021`, `W022`). |
 | `internal/vex` | `.gox` -> `.go` transpiler, import & cycle validation (`E001`–`E032`), sibling component resolution, and event/HTML emission. |
 | `internal/diag` | Canonical structured diagnostics (`file:line:col Code message + hints`) and Levenshtein suggestions. |
+| `internal/vex/clientjs` | Generated Go -> JavaScript for components that can run in the browser, and the Go-exact helpers they call. |
 | `internal/cli` | Incremental builder, `.gox/_sdk` extractor, reverse-proxy hot-reload dev server (`govex dev`), and error overlay HTML. |
 | `internal/lsp` | GoVex Language Server over stdio + line-preserving shadow `.go` translator + `gopls` proxy. |
 | `pkg/runtime` | Per-session `Context`, child reconciliation (`MountChild`, `PropsSig`, pruning), HTML escaping, and dynamic style registry. |
@@ -88,6 +89,27 @@ During each render pass in `wsSession.pushPatch` and `handleIndex`:
 3. `ctx.EndRender()` prunes any child instances that were no longer rendered.
 
 ---
+
+## Components in the Browser
+
+`govex build --client-js` translates components to JavaScript that returns the same HTML, writes it to `.gox/client.js`, and lists every component with the first reason it has to stay on the server. Nothing loads the script yet: that is the next step of [RFC #87](https://github.com/newoxanamerym/GoVex/discussions/87).
+
+```text
+3 of 24 components can run in the browser
+✓ demos.SplitBill
+· demos.PackageSearch  calls play.SearchPackages (and 1 more)
+· demos.Stage          has a child component
+```
+
+The translator (`internal/vex/clientjs`) reads the Go that Vex generated, with types from `go/types`. A component is translated as a whole or not at all:
+
+- **Translated:** `string`, `int`, `int64`, `float64`, `bool`, slices and structs of those, local functions, `if`, `switch`, `for`, and the parts of `strings`, `strconv`, `math`, `slices` and `fmt` listed in `translate.go`.
+- **Stays on the server:** child components, `@js`, goroutines, maps, pointers, calls to your own packages, package variables, and styles that depend on state.
+- **Checked while it runs:** a number past `2^53`, a bad index or a division by zero throws a `RangeError`, so the caller can hand the component back to the server.
+
+Slices need extra care, because two Go slices can share memory and JavaScript arrays cannot. Code where that would show, such as changing a list while another variable holds it, is refused (`slices.go`).
+
+The tests send the same random events to the Go component and to the JavaScript and compare HTML and CSS after each one. They need Node, and are skipped where it is not installed. GoVex itself does not use Node. On arm64 servers Go may round `x*y + z` once instead of twice, so the last digit of such a `float64` can differ from the browser.
 
 ## HTTP Middleware & Custom Handlers
 

@@ -1,0 +1,150 @@
+mod server
+
+import (
+    "fmt"
+    "slices"
+    "strings"
+    "time"
+    "sample/theme"
+    "github.com/newoxanamerym/GoVex/pkg/styles"
+)
+
+type Row struct { Name string }
+
+// want: calls theme.Slug
+component ServerCall() {
+    state s = ""
+    return (<p>{theme.Slug(s)}<input bind={s} /></p>)
+}
+
+// want: has a child component
+component Parent() {
+    return (<div><ServerCall /></div>)
+}
+
+// want: starts a goroutine
+component Background() {
+    state n = 0
+    start := func() { go func() { n++ }() }
+    return (<button onClick={start}>{n}</button>)
+}
+
+// want: prints a theme.Level
+component Stringer() {
+    state level = theme.Level(1)
+    return (<p>{level}</p>)
+}
+
+// want: uses the type map[string]int
+component Maps() {
+    state votes = map[string]int{}
+    return (<button onClick={() => votes["a"]++}>{len(votes)}</button>)
+}
+
+// want: uses the operator &
+component Pointers() {
+    state row = &Row{}
+    return (<p>{row.Name}</p>)
+}
+
+// want: uses the type int32
+component SmallInts() {
+    state n = int32(2147483647)
+    return (<button onClick={() => n++}>{n}</button>)
+}
+
+// want: uses the number 9007199254740993, which JavaScript cannot hold exactly
+component BigNumber() {
+    state n = 9007199254740993
+    return (<p>{n}</p>)
+}
+
+// want: indexes a string
+component StringBytes() {
+    state s = "héllo"
+    return (<p>{s[1] == 'x'}</p>)
+}
+
+// want: puts text in order with <
+component TextOrder() {
+    state s = "a"
+    return (<p>{s < "b"}<input bind={s} /></p>)
+}
+
+// want: keeps items in two places and changes a []string in place
+component SharedSlice() {
+    state items = []string{"a", "b"}
+    state backup = []string{}
+    return (<p>
+        <button onClick={() => backup = items}>Keep</button>
+        <button onClick={() => items[0] = "x"}>{strings.Join(backup, "")}</button>
+    </p>)
+}
+
+// want: appends to a but keeps the result somewhere else
+component AppendElsewhere() {
+    state a = []int{1}
+    state b = []int{}
+    return (<button onClick={() => b = append(a, 2)}>{len(b)}</button>)
+}
+
+// want: changes items while looping over it
+component LoopEdit() {
+    state items = []int{1, 2, 3}
+    clean := func() {
+        for i, n := range items {
+            if n == 2 {
+                items = append(items[:i], items[i+1:]...)
+            }
+        }
+    }
+    return (<button onClick={clean}>{len(items)}</button>)
+}
+
+// want: calls drop, which changes items, while looping over it
+component LoopCall() {
+    state items = []int{1, 2, 3}
+    drop := func(i int) { items = append(items[:i], items[i+1:]...) }
+    clean := func() { for i, n := range items { if n == 2 { drop(i) } } }
+    return (<button onClick={clean}>{len(items)}</button>)
+}
+
+// want: has a style that depends on state
+component LiveStyle() {
+    state size = 4
+    return (<p style={styles.Style{Padding: styles.Px(size)}}><input bind={size} /></p>)
+}
+
+// want: has a style that depends on state
+component ChangedStyle() {
+    state on = false
+    box := styles.Style{Padding: styles.Px(4)}
+    if on { box.Padding = styles.Px(8) }
+    return (<p style={box}>x</p>)
+}
+
+// want: calls slices.Delete but keeps the result somewhere else
+component DeleteElsewhere() {
+    state a = []int{1, 2}
+    state b = []int{}
+    return (<button onClick={() => b = slices.Delete(a, 0, 1)}>{len(b)}</button>)
+}
+
+// want: calls time.Now
+component Clock() {
+    state now = ""
+    return (<button onClick={() => now = fmt.Sprint(time.Now().Year())}>{now}</button>)
+}
+
+// want: calls fmt.Sprintf with %x
+component Hex() {
+    state n = 255
+    return (<p>{fmt.Sprintf("%x", n)}</p>)
+}
+
+// want: waits for a value from @js
+component Browser() {
+    state width = 0
+    measure := func() { width = @js[int](window.innerWidth) }
+    return (<button onClick={measure}>{width}</button>)
+}
